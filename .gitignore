@@ -1,0 +1,45 @@
+# Local environments and tooling
+.venv/
+venv/
+.env
+.env.*
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+.idea/
+.vscode/
+
+# Generated caches, checkpoints and experiment outputs
+*.pt
+*.pth
+*.ckpt
+*.log
+runs/
+checkpoints/
+logs/
+outputs/
+explain_outputs/
+*.npy
+*.npz
+*.pkl
+*.pickle
+
+# Local data, downloaded archives and derived tables
+datasets/
+data/
+raw/
+datachem/
+MIRACLE*/
+DDI-Bench*/
+DDI_Ben/
+*.csv
+!SCIB-binary/fidelity_summary.csv
+*.tsv
+*.zip
+*.gz
+*.tar
+*.parquet
+*.sdf
+.scib-data-*/

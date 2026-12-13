@@ -1,0 +1,81 @@
+{
+  "sources": [
+    {
+      "repository": "yingheng-wang/MIRACLE",
+      "commit": "f0c701d505b2c365f8e4beb86286dfb35eebe697",
+      "directory": "MIRACLE/datachem",
+      "url": "https://github.com/yingheng-wang/MIRACLE/tree/f0c701d505b2c365f8e4beb86286dfb35eebe697/MIRACLE/datachem",
+      "git_blob_sha1": {
+        "drug_list_miner.csv": "952c674d8ffff96d323c41b3b9ff89e8a4af8583",
+        "drug_list_deep.csv": "17b39738adcf697648c1b711e8bb2209b18074d8",
+        "ChChMiner_train.csv": "cbf095d3161240560e4a504ac45733611e7b64ad",
+        "ChChMiner_valid.csv": "3801a15e698f0fd1fe8a43129c124c7c207d0465",
+        "ChChMiner_test.csv": "ef3611dbb4882c33f2a0d03b7acda03083a392d0",
+        "DeepDDI_train.csv": "c9f4315c7bb40f2c1f8e148843bb0acbc7e00fdf",
+        "DeepDDI_valid.csv": "e3c8718cba5bd64ed54f622176b2bbc0d4e74473",
+        "DeepDDI_test.csv": "3d9a153e43ebf17013c0d89d9d7377c69d33a451"
+      }
+    },
+    {
+      "repository": "LARS-research/DDI-Bench",
+      "commit": "dfbeeabede2dd5e40fb08669c68b0fa18fb64e72",
+      "directory": "DDI_Ben/DDI_Ben/data",
+      "url": "https://github.com/LARS-research/DDI-Bench/tree/dfbeeabede2dd5e40fb08669c68b0fa18fb64e72/DDI_Ben/DDI_Ben/data",
+      "git_blob_sha1": {
+        "initial/drugbank/id2smiles.json": "7f8eec179677facafe7acfe83fba1037ed427135",
+        "drugbank_random/train.txt": "190446dbb5d0979a402d9b1a84e68c357263d098",
+        "drugbank_random/valid_S0.txt": "9582d6023b04edeb569f8a39f2ce53957fd3c9b7",
+        "drugbank_random/valid_S1.txt": "073098086e2159be1b7d5f8b3e13e478ce855818",
+        "drugbank_random/test_S0.txt": "6a3d254f7846ea529fcc73ba8abd0027c5bee441",
+        "drugbank_random/test_S1.txt": "2a15c28bea70011586283256f9643921d454a03a",
+        "drugbank_cluster/train.txt": "000358b192ca3bc66da35189866d5c6023f620a7",
+        "drugbank_cluster/valid_S0.txt": "3a0f661e818e36ae1215cba0697e2066af676bf8",
+        "drugbank_cluster/valid_S1.txt": "a7b72f72c0b07f9b382d193860bfeba668879a25",
+        "drugbank_cluster/test_S0.txt": "62368fb0ae1aeba19bf6b6596c3c5097cac638a6",
+        "drugbank_cluster/test_S1.txt": "3f1fcd505fdd364c1222332eb56fbebe2c47056b"
+      }
+    }
+  ],
+  "csv_sha256": {
+    "SCIB-binary/datasets/ChChMiner_inductive_s1/drug_smiles.csv": "78d658b4e91b8d756f577adce0de003c1aa0b96be3f06d2376572724c8b16f16",
+    "SCIB-binary/datasets/ChChMiner_inductive_s1/test.csv": "cc7d2dd4c6f12c44edff94829498eea6c6e27bdeaeedff40c211dcdbccdc71b8",
+    "SCIB-binary/datasets/ChChMiner_inductive_s1/train.csv": "6753c413ee9ce367fc7668b7eaf68141c6cbc9ecddb8cd39a9eda783861a9e18",
+    "SCIB-binary/datasets/ChChMiner_inductive_s1/valid.csv": "76eb1ebdd890c4d95796d7168f32ee50deca4512bb1f997cf1faf427770d09d3",
+    "SCIB-binary/datasets/ChChMiner_inductive_s2/drug_smiles.csv": "78d658b4e91b8d756f577adce0de003c1aa0b96be3f06d2376572724c8b16f16",
+    "SCIB-binary/datasets/ChChMiner_inductive_s2/test.csv": "f657f3e5d466df9455a3fe8b4bca5fa7746484bd5025824c0523ee0befea4685",
+    "SCIB-binary/datasets/ChChMiner_inductive_s2/train.csv": "6753c413ee9ce367fc7668b7eaf68141c6cbc9ecddb8cd39a9eda783861a9e18",
+    "SCIB-binary/datasets/ChChMiner_inductive_s2/valid.csv": "eec3a8196094b2039abda80d008532321640ac4c6754c74b2070005f429bc1ff",
+    "SCIB-binary/datasets/ChChMiner_transductive/drug_smiles.csv": "78d658b4e91b8d756f577adce0de003c1aa0b96be3f06d2376572724c8b16f16",
+    "SCIB-binary/datasets/ChChMiner_transductive/test.csv": "8466af31f51b94ab90c20741a3e937ad39f9c65804105fd37e251ac3b933cfe0",
+    "SCIB-binary/datasets/ChChMiner_transductive/train.csv": "7ae663e273e880967f72cf9df23350f166779e2872c1c35cb9f9496a80e7d759",
+    "SCIB-binary/datasets/ChChMiner_transductive/valid.csv": "a1b358727c237fcd8bf6e24ba31be4eb43642d85c59d864c839cfe383e46fe3e",
+    "SCIB-binary/datasets/DeepDDI_inductive_s1/drug_smiles.csv": "ddf6584a9c574f4c6784c63a26c6148b5bf7576c95a1454e71041797b137073c",
+    "SCIB-binary/datasets/DeepDDI_inductive_s1/test.csv": "a208a18325ebfbef5f3927d7b161714cfc8d524a5d81d823e4c9370fa8a17b88",
+    "SCIB-binary/datasets/DeepDDI_inductive_s1/train.csv": "a9236c6107587f815a9cdb2f570df2e39cedd482aa3e0656ada6e2d4d74e2be6",
+    "SCIB-binary/datasets/DeepDDI_inductive_s1/valid.csv": "cb43aa46b430dce0d6fdc90b78e1b5b44a7827b2f2e23e7063caa3c0df0c8fbd",
+    "SCIB-binary/datasets/DeepDDI_inductive_s2/drug_smiles.csv": "ddf6584a9c574f4c6784c63a26c6148b5bf7576c95a1454e71041797b137073c",
+    "SCIB-binary/datasets/DeepDDI_inductive_s2/test.csv": "33f5f81a84ecef07b012aab653a0259f5b8ff48578c41ed88521616ae34a9c4b",
+    "SCIB-binary/datasets/DeepDDI_inductive_s2/train.csv": "a9236c6107587f815a9cdb2f570df2e39cedd482aa3e0656ada6e2d4d74e2be6",
+    "SCIB-binary/datasets/DeepDDI_inductive_s2/valid.csv": "a74035a0bfa4505c1c3d05327c5e4a1d3f7db63fa74effc56be1412b3d285d7d",
+    "SCIB-binary/datasets/DeepDDI_transductive/drug_smiles.csv": "ddf6584a9c574f4c6784c63a26c6148b5bf7576c95a1454e71041797b137073c",
+    "SCIB-binary/datasets/DeepDDI_transductive/test.csv": "3920c3015604becb761e0334e8b6e84ecaeed8442fb9275d68b0d1b2079a2c61",
+    "SCIB-binary/datasets/DeepDDI_transductive/train.csv": "6ace48c86416537ee662fa520640af540967476867faf86a19fad5bf47623084",
+    "SCIB-binary/datasets/DeepDDI_transductive/valid.csv": "d5de5133503c7db1aafdee35f383966c928662a0c8a7ab64a83e17220ec14178",
+    "SCIB-multiclass/datasets/drugbank_cluster_S0/drug_smiles.csv": "861c3b0dc794b804abaa06d6a3aa66891aae2a4b58ef5f950c67bfe52f06045b",
+    "SCIB-multiclass/datasets/drugbank_cluster_S0/test.csv": "dcc07797705548aedfe472a1ef681edae972668dbcbcd13e241ff21a3a447fdc",
+    "SCIB-multiclass/datasets/drugbank_cluster_S0/train.csv": "84f50a94af3c5ff7f3e7b896c9971f9a084f82ba2f509575bc0fc652f663df3a",
+    "SCIB-multiclass/datasets/drugbank_cluster_S0/valid.csv": "88a97f4185496dc5064f71e0314e629340952b01127f96e4909ab6dd0f751658",
+    "SCIB-multiclass/datasets/drugbank_cluster_S1/drug_smiles.csv": "861c3b0dc794b804abaa06d6a3aa66891aae2a4b58ef5f950c67bfe52f06045b",
+    "SCIB-multiclass/datasets/drugbank_cluster_S1/test.csv": "6b65630811e23bc33eb1a8c92337a8f032737b58ca5bc81f543793fb679f5d0c",
+    "SCIB-multiclass/datasets/drugbank_cluster_S1/train.csv": "84f50a94af3c5ff7f3e7b896c9971f9a084f82ba2f509575bc0fc652f663df3a",
+    "SCIB-multiclass/datasets/drugbank_cluster_S1/valid.csv": "8b7f5212486dccba2eaddf6987b7157975f08419385890e83ce8c247a22886f2",
+    "SCIB-multiclass/datasets/drugbank_random_S0/drug_smiles.csv": "861c3b0dc794b804abaa06d6a3aa66891aae2a4b58ef5f950c67bfe52f06045b",
+    "SCIB-multiclass/datasets/drugbank_random_S0/test.csv": "0e17a5d477502e2fdfcf2caaa37f5bd960f139766d3b24d5fd462a96c1e7e16a",
+    "SCIB-multiclass/datasets/drugbank_random_S0/train.csv": "c83b7d83f049c4670308d94de70dd27377c510be5706d2e24696ffabdcbae387",
+    "SCIB-multiclass/datasets/drugbank_random_S0/valid.csv": "f14abdf78dde29751e46df969ff58a81ca8a4c43c2f33e3cf40674822e793bab",
+    "SCIB-multiclass/datasets/drugbank_random_S1/drug_smiles.csv": "861c3b0dc794b804abaa06d6a3aa66891aae2a4b58ef5f950c67bfe52f06045b",
+    "SCIB-multiclass/datasets/drugbank_random_S1/test.csv": "06e8729eae6a17138245687293f20020081b4716ca61e31232d979b1605af197",
+    "SCIB-multiclass/datasets/drugbank_random_S1/train.csv": "c83b7d83f049c4670308d94de70dd27377c510be5706d2e24696ffabdcbae387",
+    "SCIB-multiclass/datasets/drugbank_random_S1/valid.csv": "18a3f0367b4ae7489dbee12c2be233df1a68974ac39a3d75637a4d2018d56790"
+  }
+}
