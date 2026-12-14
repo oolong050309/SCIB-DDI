@@ -20,7 +20,7 @@ MULTICLASS_CONTROLS = {
     'shared_partner': dict(use_type_mask=False, type_prior_mode='partner_only'),
     'shared_class': SHARED,
     'shared_ce': dict(**SHARED_MLP, focal_gamma=0.0, focal_alpha_mode='none',
-                      label_smoothing=0.05, motif_gw_epsilon=0.1),
+                      label_smoothing=0.05),
     'shared_focal': dict(**SHARED_MLP, focal_gamma=2.0, focal_alpha_mode='none'),
     'shared_cb_focal': dict(**SHARED_MLP, focal_gamma=2.0, focal_alpha_mode='cb', cb_beta=0.99),
     'per_type_mlp': dict(use_type_mask=True, type_prior_mode='partner_only',

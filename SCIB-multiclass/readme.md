@@ -25,7 +25,7 @@ The [ablation table](../RESULTS.md#multiclass-ablations) reports macro-AUPRC and
 
 SCIB uses five GINE layers of width 128, six motif slots, four GW and four Sinkhorn steps, α = 0.5, ε = 0.2, four planar flows and β = 0.0001. The partner prior receives the other drug's pre-alignment representation. A shared mask uses the same selected atoms across candidate types. In the class-conditioned controls, the labeled type enters only the prior for the compression penalty. Prediction scores all 86 candidates.
 
-The shared CE control uses γ = 0, unit class weights, label smoothing 0.05 and ε = 0.1. The focal controls set γ = 2. The class-balanced variant uses β_CB = 0.99. The matched per-type MLP uses γ = 0, no smoothing and logit adjustment. For candidate c it takes output c from the 86-way layer.
+All seven configurations use the same FGW entropy coefficient (ε = 0.2). The three shared-mask MLPs use label smoothing of 0.05. The CE control uses γ = 0 and unit class weights. Both focal losses use γ = 2, and the class-balanced variant uses β_CB = 0.99. The matched per-type MLP uses γ = 0, no smoothing and logit adjustment. For candidate c it takes output c from the 86-way layer.
 
 ## Training and output
 

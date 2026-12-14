@@ -5,6 +5,7 @@ import itertools
 import json
 import math
 import os
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -13,7 +14,7 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from run_paper import summarize
-from paper_variants import scenarios
+from paper_variants import MULTICLASS_CONTROLS, configure, scenarios
 from check_splits import project, SPLITS
 
 
@@ -23,6 +24,13 @@ def check_schedule():
     expected.update(ChChMiner_inductive_s1=12, ChChMiner_inductive_s2=12, drugbank_cluster_S0=7)
     if counts != expected or len(counts) != 10:
         raise AssertionError(f'Unexpected paper schedule {counts}')
+    # In Table 6(b), changing the loss must leave the FGW entropy coefficient fixed.
+    task = project('drugbank_cluster_S0')
+    config = runpy.run_path(str(task / 'config.py'))['Config']
+    for name in scenarios('drugbank_cluster_S0', 'all'):
+        cfg = configure(config, MULTICLASS_CONTROLS, argparse.Namespace(variant=name), task)
+        if cfg.motif_gw_epsilon != 0.2:
+            raise AssertionError(f'{name}: expected FGW epsilon 0.2, got {cfg.motif_gw_epsilon}')
     for tag, name in [('DeepDDI_inductive_s1', 'feature_ot'),
                       ('ChChMiner_inductive_s2', 'shared_ce'),
                       ('drugbank_cluster_S1', 'shared_partner')]:
