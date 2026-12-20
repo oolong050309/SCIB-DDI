@@ -11,26 +11,29 @@ python scripts/run_paper.py --dataset drugbank_random_S1 --seeds 42
 
 ## Cluster S0 ablations
 
-The [ablation table](../RESULTS.md#multiclass-ablations) reports macro-AUPRC and macro-F1 for these seven rows. Pass the variant name to `--variant`. Use `--dry-run` to preview the commands.
+The [results for Table 6(b)](../RESULTS.md#multiclass-ablations) report macro-AUPRC and macro-F1. Pass one of the four names below to `--variant`, or use `--variant all` for all four rows and five seeds per row.
 
-| Variant | Head | Mask | Prior inputs | Loss | τ |
-| --- | --- | --- | --- | --- | --- |
-| `scib` | Gaussian | Per type | Partner | CE | 1 |
-| `shared_partner` | Gaussian | Shared | Partner | CE | 1 |
-| `shared_class` | Gaussian | Shared | Partner and class | CE | 0 |
-| `shared_ce` | MLP | Shared | Partner and class | CE | 0 |
-| `shared_focal` | MLP | Shared | Partner and class | Focal | 0 |
-| `shared_cb_focal` | MLP | Shared | Partner and class | Class-balanced focal | 0 |
-| `per_type_mlp` | MLP | Per type | Partner | CE | 1 |
+| Variant | Head | Mask | Logit adjustment (LA) |
+| --- | --- | --- | --- |
+| `shared_partner` | Gaussian | Shared | On |
+| `per_type_mlp` | MLP | Per type | On |
+| `no_la` | Gaussian | Per type | Off |
+| `scib` | Gaussian | Per type | On |
 
-SCIB uses five GINE layers of width 128, six motif slots, four GW and four Sinkhorn steps, α = 0.5, ε = 0.2, four planar flows and β = 0.0001. The partner prior receives the other drug's pre-alignment representation. A shared mask uses the same selected atoms across candidate types. In the class-conditioned controls, the labeled type enters only the prior for the compression penalty. Prediction scores all 86 candidates.
+All four rows use the partner's pre-alignment representation as the only input to the prior and optimize unweighted cross-entropy without label smoothing. The shared mask selects the same atoms across all candidate types. The per-type mask lets each candidate select different atoms from the same pair.
 
-All seven configurations use the same FGW entropy coefficient (ε = 0.2). The three shared-mask MLPs use label smoothing of 0.05. The CE control uses γ = 0 and unit class weights. Both focal losses use γ = 2, and the class-balanced variant uses β_CB = 0.99. The matched per-type MLP uses γ = 0, no smoothing and logit adjustment. For candidate c it takes output c from the 86-way layer.
+With LA enabled, each class score receives `τ × log(max(π_c, 1e-8))` with τ = 1 and π_c estimated on the training split. The same scores enter the training loss and evaluation metrics. `no_la` uses the unadjusted Gaussian scores with per-type masks.
+
+For inference, restore both `model_state_dict` and `criterion_state_dict`, set both modules to evaluation mode and use `criterion.predict_scores(model(g1, g2))`. The criterion applies the selected head and LA setting without requiring labels.
+
+For candidate type c, the MLP concatenates the two candidate-specific codes and takes output c from an 86-way linear layer. Its two hidden layers have 128 and 64 units with ReLU activations. The first uses layer normalization and dropout of 0.1.
 
 ## Training and output
 
-All seven presets use Adam with cosine annealing. The trainer selects the checkpoint with the highest validation macro-F1. Early stopping is checked from epoch 50 onward.
+All four variants use five GINE layers of width 128 with dropout 0.1, six motif slots, four GW and four Sinkhorn steps, α = 0.5, ε = 0.2, four planar flows and β = 0.0001.
 
-The GINE encoder uses a dropout rate of 0.1 for interaction typing (Table 3). In the ablations, the shared-mask MLP head uses a dropout rate of 0.2 and the per-type MLP head uses 0.1.
+We use Adam with cosine annealing. The trainer selects the checkpoint with the highest validation macro-F1. Early stopping is checked from epoch 50 onward.
+
+The trainer clips the combined gradient norm of the model parameters to 5.0. This includes the MLP head. The Gaussian head belongs to the loss module, so Adam updates its parameters without gradient clipping.
 
 `metrics.json` reports accuracy as `acc`, the mean of one-vs-rest average precision over classes present in the evaluation labels as `ap_macro`, and macro-F1 as `macro_f1`.

@@ -45,6 +45,11 @@ def write_metrics_json(path, cfg, metrics):
     payload = {
         'model': 'SCIB',
         'variant': cfg.variant,
+        'prediction_mode': cfg.prediction_mode,
+        'use_type_mask': cfg.use_type_mask,
+        'type_prior_mode': cfg.type_prior_mode,
+        'longtail_pred': cfg.longtail_pred,
+        'logit_adjust_tau': cfg.logit_adjust_tau,
         'dataset_tag': os.path.basename(data_root),
         'seed': int(cfg.seed),
         'task': 'multiclass',
@@ -121,7 +126,7 @@ def train_one_epoch(model, loader, criterion, optimizer, cfg, epoch):
 
         optimizer.zero_grad()
 
-        out = model(g1, g2, labels=labels)
+        out = model(g1, g2)
         loss, loss_dict = criterion(
             out, labels,
             current_epoch=epoch,
@@ -140,13 +145,8 @@ def train_one_epoch(model, loader, criterion, optimizer, cfg, epoch):
             loss_accum[k] += loss_dict.get(k, 0)
         n_batches += 1
 
-        score_tensor = loss_dict.pop('_scores_override', None)
-        if score_tensor is not None:
-            probs = F.softmax(score_tensor, dim=-1).cpu().numpy()
-            preds = probs.argmax(axis=-1)
-        else:
-            probs = F.softmax(out['scores'], dim=-1).detach().cpu().numpy()
-            preds = probs.argmax(axis=-1)
+        probs = F.softmax(loss_dict['_scores_override'], dim=-1).cpu().numpy()
+        preds = probs.argmax(axis=-1)
         all_probs.append(probs)
         all_preds.extend(preds)
         all_labels.extend(labels.cpu().numpy())
@@ -185,7 +185,7 @@ def evaluate(model, loader, criterion, cfg, epoch=0):
         g2 = g2.to(cfg.device)
         labels = labels.to(cfg.device)
 
-        out = model(g1, g2, labels=labels)
+        out = model(g1, g2)
         loss, loss_dict = criterion(
             out, labels, current_epoch=epoch,
             prior_flow=model.prior_flow,
@@ -194,11 +194,7 @@ def evaluate(model, loader, criterion, cfg, epoch=0):
         total_loss += loss_dict['total']
         n_batches += 1
 
-        score_tensor = loss_dict.pop('_scores_override', None)
-        if score_tensor is not None:
-            probs = F.softmax(score_tensor, dim=-1).cpu().numpy()
-        else:
-            probs = F.softmax(out['scores'], dim=-1).cpu().numpy()
+        probs = F.softmax(loss_dict['_scores_override'], dim=-1).cpu().numpy()
         preds = probs.argmax(axis=-1)
         all_probs.append(probs)
         all_preds.extend(preds)
@@ -242,11 +238,8 @@ def train(cfg):
         num_motifs=num_motifs,
     )
 
-    # ── 计算类别权重 α / 类别先验 p̂(c) ──
+    # Pad unseen types before estimating training frequencies for LA.
     class_counts = train_dataset.get_class_counts()
-    # 与 cfg.num_types 对齐：若某 split 中从未出现最大编号之前的“空洞”类别，
-    # dataset 的 num_types 会小于 config（例如 DrugBank 86 类但 train 缺某一类 → 85 维计数）。
-    # 缺失类补 0，后续 clamp(min=1) 后与全 C 维模型/损失一致。
     if len(class_counts) < cfg.num_types:
         class_counts = list(class_counts) + [0] * (cfg.num_types - len(class_counts))
     elif len(class_counts) > cfg.num_types:
@@ -258,18 +251,6 @@ def train(cfg):
 
     total_samples = counts_raw.sum().clamp(min=1.0)
     class_priors = (counts_raw / total_samples).to(cfg.device)
-
-    counts_safe = counts_raw.clamp(min=1)
-    focal_alpha = None
-    if cfg.prediction_mode == 'focal' and cfg.focal_alpha_mode == 'cb':
-        beta = cfg.cb_beta
-        effective = (1.0 - beta ** counts_safe) / (1.0 - beta)
-        alpha = 1.0 / effective
-        present_mask = (counts_raw > 0).float()
-        alpha = alpha * present_mask
-        alpha_sum = alpha.sum().clamp(min=1e-8)
-        alpha = alpha * alpha.numel() / alpha_sum
-        focal_alpha = alpha.to(cfg.device)
 
     model = SCIB(
         num_types=cfg.num_types,
@@ -304,10 +285,7 @@ def train(cfg):
 
     criterion = SCIBLoss(
         beta=cfg.beta,
-        focal_gamma=cfg.focal_gamma,
-        label_smoothing=cfg.label_smoothing,
         kl_warmup_epochs=cfg.kl_warmup_epochs,
-        focal_alpha=focal_alpha,
         num_classes=cfg.num_types,
         embed_dim=cfg.hidden_dim,
         prediction_mode=cfg.prediction_mode,

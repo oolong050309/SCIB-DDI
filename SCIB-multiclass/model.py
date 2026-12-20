@@ -491,12 +491,12 @@ class SCIB(nn.Module):
         self.num_types = num_types
         self.use_type_mask = use_type_mask
         self.prediction_mode = prediction_mode
-        if prior_mode not in ('type_cond', 'partner_only'):
-            raise ValueError(f"prior_mode 应为 'type_cond' 或 'partner_only'，当前: {prior_mode!r}")
-        self.prior_mode = prior_mode
-
-        if mlp_class_specific != (use_type_mask and prediction_mode == 'focal'):
-            raise ValueError('The per-type MLP must use a separate output for each candidate')
+        if prior_mode != 'partner_only':
+            raise ValueError('All SCIB typing variants use the partner-only prior')
+        if prediction_mode not in ('reverse_var', 'mlp'):
+            raise ValueError(f'Unknown prediction head: {prediction_mode}')
+        if mlp_class_specific != (prediction_mode == 'mlp') or (mlp_class_specific and not use_type_mask):
+            raise ValueError('MLP scoring requires a mask and output for each candidate type')
         self.encoder = GINEEncoder(
             ATOM_FEAT_DIM, edge_dim, hidden_dim, num_layers=num_gin_layers,
             dropout=dropout,
@@ -517,11 +517,10 @@ class SCIB(nn.Module):
         self.readout = GaussianReadout(hidden_dim * 2, hidden_dim)
         self.posterior_flow = PlanarFlow(hidden_dim, num_flows)
         self.prior_flow = PlanarFlow(hidden_dim, num_flows)
-        prior_in_dim = hidden_dim * 2 + (type_embed_dim if prior_mode == 'type_cond' else 0)
-        self.prior_net = PriorNetwork(prior_in_dim, hidden_dim)
+        self.prior_net = PriorNetwork(hidden_dim * 2, hidden_dim)
 
         # Preserve the initialization order and checkpoint shapes across heads.
-        # Gaussian logits are computed in SCIBLoss.
+        # For Gaussian runs SCIBLoss scores the codes, ignoring the model logits.
         if use_type_mask:
             self.scorer = TypeScorer(hidden_dim, num_types if mlp_class_specific else 1)
             self.cls_head = None
@@ -585,8 +584,7 @@ class SCIB(nn.Module):
                 p.view(B, K, N), m_hat.view(B, K, N))
 
     def _forward_uncond_mask(self, h1_cross, h2_cross, mask1, mask2,
-                             h1_global, h2_global,
-                             labels=None):
+                             h1_global, h2_global):
         """A single mask and representation per drug across all candidate classes."""
         B, N1, D = h1_cross.shape
         _, N2, _ = h2_cross.shape
@@ -608,19 +606,8 @@ class SCIB(nn.Module):
         sym_feat = torch.cat([z1_K + z2_K, z1_K * z2_K, (z1_K - z2_K).abs()], dim=-1)
         logits = self.cls_head(sym_feat)
 
-        # The label is used only for the class-conditioned compression penalty.
-        if labels is not None and self.prior_mode == 'type_cond':
-            te_prior_flat = self.type_embedding(labels.to(device))
-        else:
-            te_prior_flat = torch.zeros(B, te_dim, device=device)
-        if self.prior_mode == 'partner_only':
-            prior_inp1 = h2_global
-            prior_inp2 = h1_global
-        else:
-            prior_inp1 = torch.cat([h2_global, te_prior_flat], dim=-1)
-            prior_inp2 = torch.cat([h1_global, te_prior_flat], dim=-1)
-        mu_r1, logvar_r1 = self.prior_net(prior_inp1)
-        mu_r2, logvar_r2 = self.prior_net(prior_inp2)
+        mu_r1, logvar_r1 = self.prior_net(h2_global)
+        mu_r2, logvar_r2 = self.prior_net(h1_global)
 
         return {
             'scores': logits,
@@ -637,7 +624,7 @@ class SCIB(nn.Module):
             'h1_cross': h1_cross, 'h2_cross': h2_cross,
         }
 
-    def forward(self, g1_batch, g2_batch, labels=None):
+    def forward(self, g1_batch, g2_batch):
         enc = self._encode_base(g1_batch, g2_batch)
         (h1_cross, h2_cross, mask1, mask2,
          h1_global, h2_global) = enc
@@ -645,7 +632,6 @@ class SCIB(nn.Module):
         if not self.use_type_mask:
             return self._forward_uncond_mask(
                 h1_cross, h2_cross, mask1, mask2, h1_global, h2_global,
-                labels=labels,
             )
 
         all_types = torch.arange(self.num_types, device=h1_cross.device)

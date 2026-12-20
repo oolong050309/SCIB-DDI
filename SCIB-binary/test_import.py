@@ -1,4 +1,6 @@
 """Binary components, gradient flow and deterministic scoring on synthetic pairs."""
+import math
+
 import torch
 
 from components import build_criterion, build_model
@@ -13,7 +15,7 @@ def test_binary():
     cfg = Config(device='cpu')
     model = build_model(cfg)
     criterion = build_criterion(cfg)
-    criterion.pred_loss_fn.set_log_pi_from_counts(2, 2)
+    criterion.set_log_pi_from_counts(2, 2)
     graphs = [smiles_to_graph(s, num_motifs=cfg.motif_gw_num_motifs)
               for s in ('CCO', 'CCC', 'CCC(=O)O', 'CCN')]
     g1, g2, y = collate_ddi([(graphs[i], graphs[(i + 1) % 4], i % 2, i, i + 1)
@@ -47,6 +49,29 @@ def test_binary():
             torch.testing.assert_close(weights, valid.float())
 
 
+def test_mlp_logit_adjustment():
+    cfg = Config(device='cpu', prediction_mode='bce', logit_adjust_tau=0.5)
+    criterion = build_criterion(cfg)
+    criterion.set_log_pi_from_counts(8, 2)
+    raw = torch.tensor([-0.3, 0.7], requires_grad=True)
+    labels = torch.tensor([0, 1])
+    out = {k: torch.zeros(2, 1) for k in (
+        'mu1', 'mu2', 'logvar1', 'logvar2', 'mu_r1', 'mu_r2', 'logvar_r1', 'logvar_r2')}
+    out['logit'] = raw
+    expected = raw.detach() + 0.5 * math.log(3 / 9)
+    loss, parts = criterion(out, labels)
+    torch.testing.assert_close(parts['_logit_override'], expected)
+    torch.testing.assert_close(loss, torch.nn.functional.binary_cross_entropy_with_logits(
+        expected, labels.float()))
+    loss.backward()
+    torch.testing.assert_close(raw.grad, (expected.sigmoid() - labels) / labels.numel())
+
+    restored = build_criterion(cfg)
+    restored.load_state_dict(criterion.state_dict())
+    torch.testing.assert_close(restored.eval().predict_logits(out), expected)
+
+
 if __name__ == '__main__':
     test_binary()
+    test_mlp_logit_adjustment()
     print('Binary component checks passed.')

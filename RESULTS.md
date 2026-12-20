@@ -24,7 +24,7 @@ These are manuscript values over five training seeds on fixed partitions. Each c
 
 ## Binary ablations
 
-ChChMiner cold-start results in manuscript order. The [binary guide](SCIB-binary/README.md) describes each intervention.
+ChChMiner cold-start results in Table 6(a) order. Both `mlp_bce` and `scib` use logit adjustment (τ = 1). The [binary guide](SCIB-binary/README.md) describes each intervention.
 
 | Variant | S1 AUROC | S1 F1 | S2 AUROC | S2 F1 |
 | --- | --- | --- | --- | --- |
@@ -43,17 +43,14 @@ ChChMiner cold-start results in manuscript order. The [binary guide](SCIB-binary
 
 ## Multiclass ablations
 
-DrugBank cluster S0 results in manuscript order. The [typing guide](SCIB-multiclass/readme.md) gives the mask, prior, head and loss for each row.
+DrugBank cluster S0 results in Table 6(b) order. All four rows use a partner-only prior and cross-entropy. The [typing guide](SCIB-multiclass/readme.md) gives the training settings.
 
-| Variant | AUPRC | Macro-F1 |
-| --- | --- | --- |
-| `shared_partner` | 0.9604 ± 0.0055 | 0.9226 ± 0.0076 |
-| `shared_class` | 0.9572 ± 0.0078 | 0.9219 ± 0.0166 |
-| `shared_ce` | 0.8595 ± 0.0296 | 0.7396 ± 0.0267 |
-| `shared_focal` | 0.8770 ± 0.0099 | 0.7817 ± 0.0225 |
-| `shared_cb_focal` | 0.8578 ± 0.0132 | 0.7154 ± 0.0281 |
-| `per_type_mlp` | 0.9610 ± 0.0016 | 0.9249 ± 0.0075 |
-| `scib` | 0.9648 ± 0.0011 | 0.9277 ± 0.0046 |
+| Variant | Head | Mask | LA | Macro-AUPRC | Macro-F1 |
+| --- | --- | --- | --- | --- | --- |
+| `shared_partner` | Gaussian | Shared | On | 0.9604 ± 0.0055 | 0.9226 ± 0.0076 |
+| `per_type_mlp` | MLP | Per type | On | 0.9610 ± 0.0016 | 0.9249 ± 0.0075 |
+| `no_la` | Gaussian | Per type | Off | 0.9572 ± 0.0078 | 0.9219 ± 0.0166 |
+| `scib` | Gaussian | Per type | On | 0.9648 ± 0.0011 | 0.9277 ± 0.0046 |
 
 ## ChChMiner deletion fidelity
 

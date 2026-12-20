@@ -15,9 +15,12 @@ This repository covers SCIB, the controls in the ablation table, and the atom at
 | Binary SCIB | ChChMiner and DeepDDI, S0/S1/S2 | 1 | 30 |
 | Multiclass SCIB | DrugBank random and cluster, S0/S1 | 1 | 20 |
 | Binary controls | ChChMiner S1/S2 | 11 | 110 |
-| Multiclass controls | DrugBank cluster S0 | 6 | 30 |
+| Multiclass controls | DrugBank cluster S0 | 3 | 15 |
 
-The 12 binary and 7 multiclass rows each include their task's full model. The complete schedule runs each full model once per partition and seed.
+Table 6 has 12 binary rows and 4 multiclass rows, including each task's full model. The complete schedule runs each full model once per partition and seed.
+
+- **Table 6(a).** Both the Gaussian and `mlp_bce` heads train with binary cross-entropy. Training and evaluation use logit adjustment (LA, τ = 1) based on the training split.
+- **Table 6(b).** `shared_partner` shares the mask across candidate types, `per_type_mlp` replaces the Gaussian head, and `no_la` disables LA. Each changes one component of `scib`. All four use a partner-only prior and unweighted cross-entropy. See the [four configurations](SCIB-multiclass/readme.md#cluster-s0-ablations).
 
 ## Setup and checks
 
@@ -30,10 +33,11 @@ source .venv/bin/activate
 # python -m pip install torch==2.7.0 --index-url https://download.pytorch.org/whl/cu128
 python -m pip install -r requirements.txt
 python -m pip check
+python SCIB-binary/test_import.py
 python tests/smoke.py
 ```
 
-The CPU smoke test trains both tasks for one epoch on small synthetic graphs, checks checkpoint selection and reload, runs atom deletion and exports scores for the example pair. Use `python tests/smoke.py --all-variants` to check all 19 configurations. `python SCIB-binary/test_import.py` checks gradients, padding and deterministic binary scoring.
+The CPU smoke test trains both tasks for one epoch on small synthetic graphs, checks checkpoint selection and reload, runs atom deletion and exports scores for the example pair. Use `python tests/smoke.py --all-variants` to check all 16 configurations. `python SCIB-binary/test_import.py` checks gradients, padding, MLP logit adjustment and deterministic binary scoring.
 
 ## Prepare the data
 
@@ -49,7 +53,7 @@ python scripts/check_splits.py
 ## Train and summarize
 
 ```bash
-# Preview the 50 main runs or the complete schedule of 190 runs.
+# Preview the 50 main runs or the complete schedule of 175 runs.
 python scripts/run_paper.py --dataset all --dry-run
 python scripts/run_paper.py --dataset all --variant all --dry-run
 
@@ -57,9 +61,12 @@ python scripts/run_paper.py --dataset all --variant all --dry-run
 python scripts/run_paper.py --dataset ChChMiner_transductive --seeds 42
 python scripts/run_paper.py --dataset drugbank_cluster_S0 --seeds 42
 
-# Run one ablation and then read the saved metrics.
-python scripts/run_paper.py --dataset ChChMiner_inductive_s1 --variant feature_ot
-python scripts/run_paper.py --dataset ChChMiner_inductive_s1 --variant feature_ot --summarize
+# Train the binary MLP with LA and read its saved metrics.
+python scripts/run_paper.py --dataset ChChMiner_inductive_s1 --variant mlp_bce
+python scripts/run_paper.py --dataset ChChMiner_inductive_s1 --variant mlp_bce --summarize
+
+# Preview the four DrugBank cluster-S0 rows (20 runs).
+python scripts/run_paper.py --dataset drugbank_cluster_S0 --variant all --dry-run
 ```
 
 The launcher starts one process at a time. Seeds 42–46 repeat training on each fixed partition with different initialization, data order and dropout. A single GPU can run all five sequentially. Use `--device cpu` to select CPU explicitly.
@@ -73,7 +80,7 @@ python scripts/run_paper.py --dataset all --variant all --output runs/paper --su
 
 The trainers select checkpoints on the validation split and reevaluate the selected checkpoint on the test split. The binary trainer updates the checkpoint when validation AUROC or accuracy sets a new high. Interaction typing uses validation macro-F1. Summaries report the mean and sample standard deviation across seeds. The [variant definitions](scripts/paper_variants.py) map each ablation to its settings and supported splits.
 
-As reported in Table 3, the GINE encoder uses a dropout rate of 0.3 for binary prediction and 0.1 for interaction typing. The [typing guide](SCIB-multiclass/readme.md) lists the dropout rates for the MLP heads and the learning-rate schedule.
+As reported in Table 3, the GINE encoder uses a dropout rate of 0.3 for binary prediction and 0.1 for interaction typing. The [typing guide](SCIB-multiclass/readme.md) describes the MLP head and learning-rate schedule.
 
 ## Data and graph caching
 

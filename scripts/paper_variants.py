@@ -11,22 +11,15 @@ BINARY_CONTROLS = {
     'zero_kl': dict(beta=0.0),
     'no_flow': dict(num_flows=0),
     'realnvp': dict(flow_type='realnvp', num_flows=4),
-    'mlp_bce': dict(prediction_mode='bce', longtail_pred='none'),
+    # Only replace the head. Both heads inherit LA (tau=1) from Config.
+    'mlp_bce': dict(prediction_mode='bce'),
 }
 
-SHARED = dict(use_type_mask=False, type_prior_mode='type_cond', longtail_pred='none')
-SHARED_MLP = dict(**SHARED, prediction_mode='focal')
+# Table 6(b): all four rows use the partner-only prior and cross-entropy.
 MULTICLASS_CONTROLS = {
-    'shared_partner': dict(use_type_mask=False, type_prior_mode='partner_only'),
-    'shared_class': SHARED,
-    'shared_ce': dict(**SHARED_MLP, focal_gamma=0.0, focal_alpha_mode='none',
-                      label_smoothing=0.05),
-    'shared_focal': dict(**SHARED_MLP, focal_gamma=2.0, focal_alpha_mode='none'),
-    'shared_cb_focal': dict(**SHARED_MLP, focal_gamma=2.0, focal_alpha_mode='cb', cb_beta=0.99),
-    'per_type_mlp': dict(use_type_mask=True, type_prior_mode='partner_only',
-                         prediction_mode='focal', mlp_class_specific=True,
-                         focal_gamma=0.0, focal_alpha_mode='none', label_smoothing=0.0,
-                         longtail_pred='logit_adjust', logit_adjust_tau=1.0),
+    'shared_partner': dict(use_type_mask=False),
+    'per_type_mlp': dict(prediction_mode='mlp', mlp_class_specific=True),
+    'no_la': dict(longtail_pred='none', logit_adjust_tau=0.0),
 }
 
 ABLATIONS = {
@@ -37,7 +30,7 @@ ABLATIONS = {
 
 
 def scenarios(tag, variant):
-    choices = ('scib', *ABLATIONS.get(tag, {}))
+    choices = (*ABLATIONS.get(tag, {}), 'scib')
     if variant == 'all':
         return choices
     if variant not in choices:

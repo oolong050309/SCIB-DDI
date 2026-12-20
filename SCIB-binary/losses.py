@@ -7,6 +7,12 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
+def _training_log_priors(n0, n1):
+    """Add-one estimates from the training partition, in class order 0, 1."""
+    counts = torch.tensor([n0 + 1, n1 + 1], dtype=torch.float32)
+    return (counts / counts.sum()).clamp_min(1e-12).log()
+
+
 class BinaryReverseVariationalPredLoss(nn.Module):
     """
     Barber & Agakov (2003) 反向变分界 — 二分类版。
@@ -49,12 +55,7 @@ class BinaryReverseVariationalPredLoss(nn.Module):
 
     def set_log_pi_from_counts(self, n0: int, n1: int) -> None:
         """用训练集类频估计 π，供 logit_adjust：log π 存于 buffer log_pi。"""
-        t = torch.tensor(
-            [float(n0) + 1.0, float(n1) + 1.0], dtype=torch.float32,
-        )
-        t = t / t.sum()
-        logp = torch.log(t.clamp(min=1e-12)).to(self.log_pi.device)
-        self.log_pi.copy_(logp)
+        self.log_pi.copy_(_training_log_priors(n0, n1))
 
     def _density_ratio_both(self, z):
         """
@@ -93,8 +94,9 @@ class SCIBLoss(nn.Module):
         self.kl_warmup_epochs = kl_warmup_epochs
         self.prediction_mode = prediction_mode
         self.kl_mode = kl_mode
-        self.bce = None
+        self.logit_adjust_tau = float(logit_adjust_tau)
         self.pred_loss_fn = None
+        self.register_buffer('bce_log_pi', None)
         if prediction_mode == 'reverse_var' and longtail_pred == 'logit_adjust':
             if latent_dim is None:
                 raise ValueError("reverse_var 模式需要 latent_dim")
@@ -102,20 +104,28 @@ class SCIBLoss(nn.Module):
                 latent_dim,
                 logit_adjust_tau=logit_adjust_tau,
             )
-        elif prediction_mode == 'bce' and longtail_pred == 'none':
-            self.bce = nn.BCEWithLogitsLoss()
+        elif prediction_mode == 'bce' and longtail_pred in ('logit_adjust', 'none'):
+            # Keep older unadjusted MLP checkpoints loadable without a prior buffer.
+            if longtail_pred == 'logit_adjust':
+                self.bce_log_pi = torch.full((2,), math.log(0.5), dtype=torch.float32)
         else:
-            raise ValueError('Use the Gaussian head with LA or the MLP with BCE and no LA')
+            raise ValueError(f'Unsupported binary head and adjustment: {prediction_mode}, {longtail_pred}')
+
+    def set_log_pi_from_counts(self, n0, n1):
+        if self.pred_loss_fn is not None:
+            self.pred_loss_fn.set_log_pi_from_counts(n0, n1)
+        elif self.bce_log_pi is not None:
+            self.bce_log_pi.copy_(_training_log_priors(n0, n1))
 
     def predict_logits(self, output):
         """Score encoded pairs without labels, KL evaluation or prior inversion."""
         if self.pred_loss_fn is not None:
             return self.pred_loss_fn.logits(output['z1_K'], output['z2_K'])
-        return output['logit']
-
-    def classification_loss(self, logit, labels):
-        """logit: (B,), labels: (B,) long → float (仅 bce 模式)"""
-        return self.bce(logit, labels.float())
+        logit = output['logit']
+        if self.bce_log_pi is not None:
+            # A single logit is the difference of the two adjusted class scores.
+            logit = logit + self.logit_adjust_tau * (self.bce_log_pi[1] - self.bce_log_pi[0])
+        return logit
 
     # ──────────── 2. KL 散度 (变分压缩) ────────────
 
@@ -154,7 +164,8 @@ class SCIBLoss(nn.Module):
 
     def forward(self, pass_a_output, labels,
                 current_epoch=0, prior_flow=None):
-        logit = pass_a_output['logit']
+        logit = self.predict_logits(pass_a_output)
+        l_bce = F.binary_cross_entropy_with_logits(logit, labels.float())
 
         mu1 = pass_a_output['mu1']
         logvar1 = pass_a_output['logvar1']
@@ -165,15 +176,6 @@ class SCIBLoss(nn.Module):
         logvar_r1 = pass_a_output['logvar_r1']
         mu_r2 = pass_a_output['mu_r2']
         logvar_r2 = pass_a_output['logvar_r2']
-
-        # ① 预测项
-        logit_override = None
-        if self.pred_loss_fn is not None:
-            z1 = pass_a_output['z1_K']
-            z2 = pass_a_output['z2_K']
-            l_bce, logit_override = self.pred_loss_fn(z1, z2, labels)
-        else:
-            l_bce = self.classification_loss(logit, labels)
 
         if prior_flow is not None:
             kl1 = self.kl_loss_flow(
@@ -202,8 +204,6 @@ class SCIBLoss(nn.Module):
             'total': total.item(),
             'bce': l_bce.item(),
             'kl': l_kl.item() if torch.is_tensor(l_kl) else float(l_kl),
+            '_logit_override': logit.detach(),
         }
-        if logit_override is not None:
-            loss_dict['_logit_override'] = logit_override.detach()
-
         return total, loss_dict

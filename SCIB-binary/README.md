@@ -26,11 +26,13 @@ The [ablation table](../RESULTS.md#binary-ablations) reports AUROC and F1 on the
 | `zero_kl` | Set β to zero, retaining the learned mask |
 | `no_flow` | Diagonal Gaussians without flow layers |
 | `realnvp` | Four affine coupling layers |
-| `mlp_bce` | MLP and binary cross-entropy without logit adjustment |
+| `mlp_bce` | Replace Gaussian scoring with an MLP, keeping binary cross-entropy and logit adjustment (τ = 1) |
 
 For both cost controls α = 0.7 and ε = 0.2. The feature and structural coefficients, motif masses and iteration counts stay fixed when the other term is dropped.
 
 ### Scoring and output
+
+Both heads use training class counts with add-one smoothing. The MLP adds `τ × log((n1 + 1) / (n0 + 1))` to its raw logit before binary cross-entropy and before computing probabilities. Validation, testing and checkpoint inference reuse the training frequencies. Run `mlp_bce` with a fresh `--output` if you have results from the earlier unadjusted variant. The summarizer checks that LA was enabled with τ = 1.
 
 The Gaussian head uses the same class parameters at both drug positions. The common reference cancels in the difference between class scores. The trainer fits the head and the encoder jointly, with GINE dropout 0.3. The full-model summary reports accuracy, AUROC, AUPRC and F1. Positive predictions use a probability threshold of 0.5.
 

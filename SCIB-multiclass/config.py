@@ -33,18 +33,14 @@ class Config:
 
     # Candidate-specific scoring
     use_type_mask: bool = True  # False shares the atom mask across all candidate types.
-    type_prior_mode: str = 'partner_only'  # type_cond also supplies the class embedding to the prior.
-    prediction_mode: str = 'reverse_var'  # Gaussian density-ratio scoring with logit adjustment by default.
+    type_prior_mode: str = 'partner_only'  # The prior uses only the pre-alignment partner representation.
+    prediction_mode: str = 'reverse_var'  # Gaussian density ratios or 'mlp' for per-type scores.
     mlp_class_specific: bool = False  # The matched MLP uses output c for candidate c.
     longtail_pred: str = 'logit_adjust'
     logit_adjust_tau: float = 1.0
 
-    # Loss and compression
+    # Unweighted cross-entropy and two-sided compression
     beta: float = 1e-4
-    focal_gamma: float = 2.0
-    focal_alpha_mode: str = 'cb'
-    cb_beta: float = 0.99
-    label_smoothing: float = 0.05
     kl_warmup_epochs: int = 30
 
     # Optimization

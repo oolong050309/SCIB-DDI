@@ -14,31 +14,70 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from run_paper import summarize
-from paper_variants import MULTICLASS_CONTROLS, configure, scenarios
+from paper_variants import BINARY_CONTROLS, MULTICLASS_CONTROLS, configure, scenarios
 from check_splits import project, SPLITS
 
 
 def check_schedule():
     counts = {tag: len(scenarios(tag, 'all')) for tag in SPLITS}
     expected = dict.fromkeys(SPLITS, 1)
-    expected.update(ChChMiner_inductive_s1=12, ChChMiner_inductive_s2=12, drugbank_cluster_S0=7)
+    expected.update(ChChMiner_inductive_s1=12, ChChMiner_inductive_s2=12, drugbank_cluster_S0=4)
     if counts != expected or len(counts) != 10:
         raise AssertionError(f'Unexpected paper schedule {counts}')
-    # In Table 6(b), changing the loss must leave the FGW entropy coefficient fixed.
-    task = project('drugbank_cluster_S0')
-    config = runpy.run_path(str(task / 'config.py'))['Config']
-    for name in scenarios('drugbank_cluster_S0', 'all'):
-        cfg = configure(config, MULTICLASS_CONTROLS, argparse.Namespace(variant=name), task)
-        if cfg.motif_gw_epsilon != 0.2:
-            raise AssertionError(f'{name}: expected FGW epsilon 0.2, got {cfg.motif_gw_epsilon}')
+    for tag, controls, changes in [
+        ('ChChMiner_inductive_s1', BINARY_CONTROLS, {'mlp_bce': {'prediction_mode': 'bce'}}),
+        ('drugbank_cluster_S0', MULTICLASS_CONTROLS, {
+            'shared_partner': {'use_type_mask': False},
+            'per_type_mlp': {'prediction_mode': 'mlp', 'mlp_class_specific': True},
+            'no_la': {'longtail_pred': 'none', 'logit_adjust_tau': 0.0},
+        }),
+    ]:
+        task = project(tag)
+        config = runpy.run_path(str(task / 'config.py'))['Config']
+        base = config(data_root=f'datasets/{tag}')
+        assert base.longtail_pred == 'logit_adjust' and base.logit_adjust_tau == 1.0
+        if tag == 'drugbank_cluster_S0':
+            assert scenarios(tag, 'all') == (*changes, 'scib')
+            assert base.use_type_mask and base.type_prior_mode == 'partner_only'
+            assert base.prediction_mode == 'reverse_var' and base.motif_gw_epsilon == 0.2
+        for name, delta in changes.items():
+            cfg = configure(config, controls, argparse.Namespace(variant=name, data_root=base.data_root), task)
+            assert vars(cfg) == dict(vars(base), variant=name, **delta), name
     for tag, name in [('DeepDDI_inductive_s1', 'feature_ot'),
-                      ('ChChMiner_inductive_s2', 'shared_ce'),
+                      ('ChChMiner_inductive_s2', 'no_la'),
                       ('drugbank_cluster_S1', 'shared_partner')]:
         try:
             scenarios(tag, name)
         except ValueError:
             continue
         raise AssertionError(f'Unexpected ablation on {tag}')
+
+
+def check_typing_scores():
+    """Check LA on nonuniform class frequencies, including an unseen type."""
+    import torch
+
+    task = project('drugbank_cluster_S0')
+    config = runpy.run_path(str(task / 'config.py'))['Config']
+    loss_class = runpy.run_path(str(task / 'losses.py'))['SCIBLoss']
+    priors = torch.tensor([0.75, 0.25, 0.0])
+    for name in scenarios('drugbank_cluster_S0', 'all'):
+        cfg = configure(config, MULTICLASS_CONTROLS, argparse.Namespace(variant=name), task)
+        criterion = loss_class(num_classes=3, embed_dim=2, class_priors=priors,
+                               prediction_mode=cfg.prediction_mode, longtail_pred=cfg.longtail_pred,
+                               logit_adjust_tau=cfg.logit_adjust_tau)
+        # Equal raw class scores isolate the log-prior offset for both heads.
+        with torch.no_grad():
+            for param in criterion.parameters():
+                param.zero_()
+        if not cfg.use_type_mask:
+            out = dict(uncond_mask=True, z1_K=torch.zeros(1, 2), z2_K=torch.zeros(1, 2))
+        elif cfg.prediction_mode == 'mlp':
+            out = dict(scores=torch.zeros(1, 3))
+        else:
+            out = dict(z1_all=torch.zeros(1, 3, 2), z2_all=torch.zeros(1, 3, 2))
+        expected = torch.zeros(3) if name == 'no_la' else priors.clamp_min(1e-8).log()
+        torch.testing.assert_close(criterion.predict_scores(out), expected.unsqueeze(0))
 
 
 def invoke(directory, entry, *args, fail=False):
@@ -67,7 +106,10 @@ def fixture(folder, multiclass):
             writer = csv.writer(f)
             writer.writerow(['d1', 'd2', 'type'])
             for i in range(n):
-                writer.writerow([*next(pairs), i % (4 if multiclass else 2)])
+                label = i % (4 if multiclass else 2)
+                if split == 'train' and not multiclass:
+                    label = int(i >= 6)  # 6:2 in training, 2:2 in validation and test.
+                writer.writerow([*next(pairs), label])
 
 
 def check(tmp, task, all_variants):
@@ -123,6 +165,8 @@ if __name__ == '__main__':
     parser.add_argument('--task', choices=['binary', 'multiclass'])
     args = parser.parse_args()
     check_schedule()
+    if args.task != 'binary':
+        check_typing_scores()
     with TemporaryDirectory() as folder:
         for task in ([args.task] if args.task else ['binary', 'multiclass']):
             check(Path(folder), task, args.all_variants)

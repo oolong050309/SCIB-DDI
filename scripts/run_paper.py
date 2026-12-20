@@ -27,6 +27,10 @@ def summarize(paths, tag, variant):
             raise ValueError(f'Mismatched seed or dataset in {dest}')
         if row.get('variant', variant) != variant:
             raise ValueError(f'Mismatched variant in {dest}')
+        # The same variant name was previously used for an unadjusted MLP.
+        if variant == 'mlp_bce' and (row.get('longtail_pred') != 'logit_adjust'
+                                     or row.get('logit_adjust_tau') != 1.0):
+            raise ValueError(f'{dest}: expected MLP with LA (tau=1). Run with a fresh --output.')
         rows.append(row)
     for key in metrics:
         values = [row[key] for row in rows]

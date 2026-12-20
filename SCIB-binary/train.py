@@ -59,6 +59,9 @@ def write_metrics_json(path, cfg, metric_source):
     payload = {
         'model': 'SCIB',
         'variant': cfg.variant,
+        'prediction_mode': cfg.prediction_mode,
+        'longtail_pred': cfg.longtail_pred,
+        'logit_adjust_tau': cfg.logit_adjust_tau,
         'dataset_tag': os.path.basename(data_root),
         'seed': int(cfg.seed),
     }
@@ -155,11 +158,7 @@ def train_one_epoch(model, loader, criterion, optimizer, cfg, epoch):
             loss_accum[k] += loss_dict.get(k, 0)
         n_batches += 1
 
-        logit_t = loss_dict.pop('_logit_override', None)
-        if logit_t is not None:
-            prob = torch.sigmoid(logit_t).cpu().numpy()
-        else:
-            prob = torch.sigmoid(out['logit']).detach().cpu().numpy()
+        prob = torch.sigmoid(loss_dict['_logit_override']).cpu().numpy()
         all_probs.extend(prob)
         all_labels.extend(labels.cpu().numpy())
 
@@ -199,11 +198,7 @@ def evaluate(model, loader, criterion, cfg, epoch=0):
         total_loss += loss_dict['total']
         n_batches += 1
 
-        logit_t = loss_dict.pop('_logit_override', None)
-        if logit_t is not None:
-            prob = torch.sigmoid(logit_t).cpu().numpy()
-        else:
-            prob = torch.sigmoid(out['logit']).cpu().numpy()
+        prob = torch.sigmoid(loss_dict['_logit_override']).cpu().numpy()
         all_probs.extend(prob)
         all_labels.extend(labels.cpu().numpy())
 
@@ -265,13 +260,13 @@ def train(cfg):
         )
 
     criterion = build_criterion(cfg)
-    if criterion.pred_loss_fn is not None:
+    if cfg.longtail_pred == 'logit_adjust':
         n0, n1 = train_dataset.get_binary_class_counts()
-        criterion.pred_loss_fn.set_log_pi_from_counts(n0, n1)
-        tot = max(n0 + n1, 1)
+        criterion.set_log_pi_from_counts(n0, n1)
+        tot = n0 + n1 + 2
         print(
             f"  [Longtail] logit_adjust τ={cfg.logit_adjust_tau:g}, "
-            f"类频 n0={n0}, n1={n1} (π0≈{n0 / tot:.4f}, π1≈{n1 / tot:.4f})",
+            f"类频 n0={n0}, n1={n1} (π0≈{(n0 + 1) / tot:.4f}, π1≈{(n1 + 1) / tot:.4f})",
             flush=True,
         )
 
